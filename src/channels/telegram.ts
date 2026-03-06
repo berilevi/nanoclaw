@@ -1,4 +1,3 @@
-import https from 'https';
 import { Api, Bot } from 'grammy';
 
 import { ASSISTANT_NAME, TRIGGER_PATTERN } from '../config.js';
@@ -16,6 +15,7 @@ export interface TelegramChannelOpts {
   onMessage: OnInboundMessage;
   onChatMetadata: OnChatMetadata;
   registeredGroups: () => Record<string, RegisteredGroup>;
+  setGroupModel: (jid: string, model: string | null) => void;
 }
 
 /**
@@ -54,11 +54,7 @@ export class TelegramChannel implements Channel {
   }
 
   async connect(): Promise<void> {
-    this.bot = new Bot(this.botToken, {
-      client: {
-        baseFetchConfig: { agent: https.globalAgent, compress: true },
-      },
-    });
+    this.bot = new Bot(this.botToken);
 
     // Command to get chat ID (useful for registration)
     this.bot.command('chatid', (ctx) => {
@@ -80,9 +76,51 @@ export class TelegramChannel implements Channel {
       ctx.reply(`${ASSISTANT_NAME} is online.`);
     });
 
+    // Command to check current model setting
+    this.bot.command('modelinfo', (ctx) => {
+      const chatJid = `tg:${ctx.chat.id}`;
+      const group = this.opts.registeredGroups()[chatJid];
+      if (!group) {
+        ctx.reply('This chat is not registered.');
+        return;
+      }
+      const override = group.containerConfig?.model;
+      const envModel =
+        readEnvFile(['ANTHROPIC_MODEL']).ANTHROPIC_MODEL ||
+        process.env.ANTHROPIC_MODEL;
+      if (override) {
+        ctx.reply(
+          `Model: ${override} (override)\nDefault: ${envModel || 'SDK default'}`,
+        );
+      } else {
+        ctx.reply(
+          `Model: ${envModel || 'SDK default'} (from env)\nNo per-chat override set. Use /model <id> to set one.`,
+        );
+      }
+    });
+
+    // Command to set/clear the model for this chat
+    this.bot.command('model', (ctx) => {
+      const chatJid = `tg:${ctx.chat.id}`;
+      const group = this.opts.registeredGroups()[chatJid];
+      if (!group) {
+        ctx.reply('This chat is not registered.');
+        return;
+      }
+
+      const arg = ctx.match?.trim() || '';
+      if (!arg || arg === 'default') {
+        this.opts.setGroupModel(chatJid, null);
+        ctx.reply('Model reset to default.');
+      } else {
+        this.opts.setGroupModel(chatJid, arg);
+        ctx.reply(`Model set to: ${arg}`);
+      }
+    });
+
     // Telegram bot commands handled above — skip them in the general handler
     // so they don't also get stored as messages. All other /commands flow through.
-    const TELEGRAM_BOT_COMMANDS = new Set(['chatid', 'ping']);
+    const TELEGRAM_BOT_COMMANDS = new Set(['chatid', 'ping', 'modelinfo', 'model']);
 
     this.bot.on('message:text', async (ctx) => {
       if (ctx.message.text.startsWith('/')) {
