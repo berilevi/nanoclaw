@@ -96,9 +96,7 @@ function createSchema(database: Database.Database): void {
 
   // Add model column to scheduled_tasks if it doesn't exist (per-task model override)
   try {
-    database.exec(
-      `ALTER TABLE scheduled_tasks ADD COLUMN model TEXT`,
-    );
+    database.exec(`ALTER TABLE scheduled_tasks ADD COLUMN model TEXT`);
   } catch {
     /* column already exists */
   }
