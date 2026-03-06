@@ -169,6 +169,9 @@ async function runTask(
   };
 
   try {
+    // Determine model precedence: task.model -> group.containerConfig?.model -> env
+    const modelForRun = task.model || group.containerConfig?.model || undefined;
+
     const output = await runContainerAgent(
       group,
       {
@@ -179,6 +182,8 @@ async function runTask(
         isMain,
         isScheduledTask: true,
         assistantName: ASSISTANT_NAME,
+        // Pass desired model through secrets so the container uses it
+        secrets: modelForRun ? { ANTHROPIC_MODEL: modelForRun } : undefined,
       },
       (proc, containerName) =>
         deps.onProcess(task.chat_jid, proc, containerName, task.group_folder),

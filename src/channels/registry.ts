@@ -9,6 +9,7 @@ export interface ChannelOpts {
   onMessage: OnInboundMessage;
   onChatMetadata: OnChatMetadata;
   registeredGroups: () => Record<string, RegisteredGroup>;
+  setGroupModel: (jid: string, model: string | null) => void;
 }
 
 export type ChannelFactory = (opts: ChannelOpts) => Channel | null;

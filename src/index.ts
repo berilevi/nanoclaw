@@ -142,6 +142,21 @@ function registerGroup(jid: string, group: RegisteredGroup): void {
   );
 }
 
+function setGroupModel(jid: string, model: string | null): void {
+  const group = registeredGroups[jid];
+  if (!group) return;
+  const updated: RegisteredGroup = {
+    ...group,
+    containerConfig: {
+      ...group.containerConfig,
+      model: model ?? undefined,
+    },
+  };
+  registeredGroups[jid] = updated;
+  setRegisteredGroup(jid, updated);
+  logger.info({ jid, model }, 'Group model updated');
+}
+
 /**
  * Get available groups list for the agent.
  * Returns groups ordered by most recent activity.
@@ -343,6 +358,9 @@ async function runAgent(
         chatJid,
         isMain,
         assistantName: ASSISTANT_NAME,
+        secrets: group.containerConfig?.model
+          ? { ANTHROPIC_MODEL: group.containerConfig.model }
+          : undefined,
       },
       (proc, containerName) =>
         queue.registerProcess(chatJid, proc, containerName, group.folder),
@@ -597,6 +615,7 @@ async function main(): Promise<void> {
       isGroup?: boolean,
     ) => storeChatMetadata(chatJid, timestamp, name, channel, isGroup),
     registeredGroups: () => registeredGroups,
+    setGroupModel,
   };
 
   // Create and connect all registered channels.
